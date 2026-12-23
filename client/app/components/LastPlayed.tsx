@@ -50,6 +50,7 @@ export default function LastPlays(props: Props) {
   const { data: npData } = useQuery({
     queryKey: ["now-playing"],
     queryFn: () => getNowPlaying(),
+    refetchInterval: 60000,
   });
 
   const header = "Last played";
