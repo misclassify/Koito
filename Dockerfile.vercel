@@ -1,0 +1,25 @@
+FROM node:24 AS frontend
+ENV BUILD_TARGET=docker
+WORKDIR /client
+RUN npm install -g corepack && corepack enable
+COPY ./client .
+RUN yarn install && yarn run build
+
+FROM golang:1.26-bookworm AS backend
+ENV CGO_ENABLED=1
+WORKDIR /app
+RUN apt-get update && apt-get install -y libvips-dev pkg-config
+COPY . .
+RUN go get github.com/tursodatabase/libsql-client-go@9d5d30a29a601546f95fc0b35573b3adf4878ec7 && go mod tidy
+RUN go build -o app ./cmd/api
+
+FROM debian:bookworm-slim
+WORKDIR /app
+RUN apt-get update && apt-get install -y libvips42 ca-certificates tzdata && rm -rf /var/lib/apt/lists/*
+COPY --from=backend /app/app ./app
+COPY --from=frontend /client/build ./client/build
+COPY ./client/public ./client/public
+COPY ./assets ./assets
+ENV KOITO_CONFIG_DIR=/tmp/koito KOITO_LISTEN_PORT=80 KOITO_REQUIRE_REMOTE_DB=true
+EXPOSE 80
+ENTRYPOINT ["./app"]
