@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"net/url"
+	"os"
 	"path"
 	"time"
 
@@ -12,6 +14,7 @@ import (
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/models"
 	"github.com/google/uuid"
+	_ "github.com/tursodatabase/libsql-client-go/libsql"
 	_ "modernc.org/sqlite"
 
 	"github.com/pressly/goose/v3"
@@ -25,7 +28,16 @@ type Sqlite struct {
 
 func New() (*Sqlite, error) {
 	dsn := path.Join(cfg.ConfigDir(), "koito.db") + "?_pragma=journal_mode(WAL)&_pragma=foreign_keys(ON)&_pragma=busy_timeout(5000)"
-	db, err := sql.Open("sqlite", dsn)
+	driver := "sqlite"
+	if remote := os.Getenv("KOITO_TURSO_URL"); remote != "" {
+		if os.Getenv("KOITO_DEFAULT_PASSWORD") == "" {
+			return nil, fmt.Errorf("sqlite.New: set KOITO_DEFAULT_PASSWORD")
+		}
+		driver, dsn = "libsql", remote+"?authToken="+url.QueryEscape(os.Getenv("KOITO_TURSO_TOKEN"))
+	} else if os.Getenv("KOITO_REQUIRE_REMOTE_DB") == "true" {
+		return nil, fmt.Errorf("sqlite.New: set KOITO_TURSO_URL, local data is lost on Vercel")
+	}
+	db, err := sql.Open(driver, dsn)
 	if err != nil {
 		return nil, fmt.Errorf("sqlite.New: open: %w", err)
 	}
@@ -37,11 +49,13 @@ func New() (*Sqlite, error) {
 
 	goose.SetBaseFS(migrations_sqlite.Files)
 	goose.SetDialect("sqlite3")
+	db.SetMaxOpenConns(1)
 	if err := goose.Up(db, "."); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("sqlite.New: goose: %w", err)
 	}
 
+	db.SetMaxOpenConns(0)
 	return &Sqlite{db: db}, nil
 }
 
@@ -97,6 +111,17 @@ func (s *Sqlite) Count(query string, args ...any) (count int, err error) {
 // Exposes db.QueryRow. Only used for testing. Not part of the DB interface this package implements.
 func (s *Sqlite) QueryRow(query string, args ...any) *sql.Row {
 	return s.db.QueryRow(query, args...)
+}
+
+// SaveUpload and LoadUpload keep user-uploaded images in the database.
+func (s *Sqlite) SaveUpload(id string, data []byte) error {
+	_, err := s.db.Exec(`INSERT OR REPLACE INTO image_uploads (id, data) VALUES (?, ?)`, id, data)
+	return err
+}
+
+func (s *Sqlite) LoadUpload(id string) (data []byte, err error) {
+	err = s.db.QueryRow(`SELECT data FROM image_uploads WHERE id = ?`, id).Scan(&data)
+	return
 }
 
 func (s *Sqlite) Ping(ctx context.Context) error {
