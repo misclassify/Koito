@@ -39,6 +39,8 @@ func bindRoutes(
 
 	r.Route("/apis/web/v1", func(r chi.Router) {
 		r.Get("/config", handlers.GetCfgHandler())
+		lbzSync := handlers.NewLbzSync(db, mbz)
+		r.Get("/sync", lbzSync.Handler)
 
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.Authenticate(db, middleware.AuthModeLoginGate))
@@ -63,7 +65,7 @@ func bindRoutes(
 			r.Get("/listens", handlers.GetListensHandler(db))
 			r.Get("/listen-activity", handlers.GetListenActivityHandler(db))
 			r.Get("/first-activity", handlers.FirstActivityHandler(db))
-			r.Get("/now-playing", handlers.NowPlayingHandler(db))
+			r.Get("/now-playing", lbzSync.Before(handlers.NowPlayingHandler(db)))
 			r.Get("/stats", handlers.StatsHandler(db))
 			r.Get("/search", handlers.SearchHandler(db))
 			r.Get("/summary", handlers.SummaryHandler(db))
