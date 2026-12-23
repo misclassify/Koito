@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/gabehf/koito/engine/middleware"
+	"github.com/gabehf/koito/imagecache"
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
@@ -118,6 +119,9 @@ func Run(
 
 	store := connectDB(l)
 	defer store.Close(ctx)
+	if s, ok := store.(*sqlite.Sqlite); ok {
+		imagecache.PersistUpload, imagecache.LoadUpload = s.SaveUpload, s.LoadUpload
+	}
 
 	l.Debug().Msg("Engine: Checking for default user")
 	userCount, _ := store.CountUsers(ctx)
