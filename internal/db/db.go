@@ -50,6 +50,8 @@ type AlbumStore interface {
 }
 
 type TrackStore interface {
+	SaveNowPlaying(ctx context.Context, userID int32, d models.NowPlayingData, ttl time.Duration) error
+	GetNowPlaying(ctx context.Context, userID int32) (*models.NowPlayingData, error)
 	GetTrack(ctx context.Context, opts GetTrackOpts) (*models.Track, error)
 	GetTracksWithNoDurationButHaveMbzID(ctx context.Context, from int32) ([]*models.Track, error)
 	GetTopTracksPaginated(ctx context.Context, opts GetItemsOpts) (*PaginatedResponse[RankedItem[*models.Track]], error)
