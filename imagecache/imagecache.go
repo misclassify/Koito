@@ -76,20 +76,18 @@ func DownloadImage(imgid uuid.UUID, url string) error {
 	if err != nil {
 		return fmt.Errorf("DownloadImage: %w", err)
 	}
-	return nil
+	return persist(imgid)
 }
 
 // Set at startup so uploads survive the temporary filesystem.
 var (
 	PersistUpload func(id string, data []byte) error
 	LoadUpload    func(id string) ([]byte, error)
+	DeleteUpload  func(id string) error
 )
 
-// SaveImage saves the image at source quality to the cache.
-func SaveImage(imgid uuid.UUID, image io.Reader) error {
-	if err := compressAndSaveImage(imgid, ImageSizeSource, image); err != nil {
-		return err
-	}
+// persist copies the source image into the database.
+func persist(imgid uuid.UUID) error {
 	if PersistUpload == nil {
 		return nil
 	}
@@ -98,6 +96,14 @@ func SaveImage(imgid uuid.UUID, image io.Reader) error {
 		return err
 	}
 	return PersistUpload(imgid.String(), data)
+}
+
+// SaveImage saves the image at source quality to the cache.
+func SaveImage(imgid uuid.UUID, image io.Reader) error {
+	if err := compressAndSaveImage(imgid, ImageSizeSource, image); err != nil {
+		return err
+	}
+	return persist(imgid)
 }
 
 type ImageInfo struct {
@@ -249,6 +255,9 @@ func DeleteImage(filename uuid.UUID) error {
 	err := os.RemoveAll(filepath.Dir(BuildImagePath(filename, ImageSizeSource)))
 	if err != nil {
 		return fmt.Errorf("DeleteImage: %w", err)
+	}
+	if DeleteUpload != nil {
+		return DeleteUpload(filename.String())
 	}
 
 	return nil
