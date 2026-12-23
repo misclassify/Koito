@@ -8,14 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/mbz"
-	"github.com/gabehf/koito/internal/memkv"
 	"github.com/gabehf/koito/internal/models"
 	"github.com/google/uuid"
 )
@@ -180,10 +178,12 @@ func SubmitListen(ctx context.Context, store submitListenStore, opts SubmitListe
 			TrackID:   track.ID,
 			StartTime: opts.Time,
 		}
-		if track.Duration == 0 {
-			memkv.Store.Set(strconv.Itoa(int(opts.UserID)), nowPlayingData)
-		} else {
-			memkv.Store.Set(strconv.Itoa(int(opts.UserID)), nowPlayingData, time.Duration(track.Duration)*time.Second)
+		ttl := 10 * time.Minute
+		if track.Duration > 0 {
+			ttl = time.Duration(track.Duration) * time.Second
+		}
+		if err := store.SaveNowPlaying(ctx, opts.UserID, nowPlayingData, ttl); err != nil {
+			l.Err(err).Msg("Failed to save now playing")
 		}
 	}
 
