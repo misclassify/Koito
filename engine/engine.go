@@ -121,6 +121,7 @@ func Run(
 	defer store.Close(ctx)
 	if s, ok := store.(*sqlite.Sqlite); ok {
 		imagecache.PersistUpload, imagecache.LoadUpload = s.SaveUpload, s.LoadUpload
+		imagecache.DeleteUpload = s.DeleteUpload
 	}
 
 	l.Debug().Msg("Engine: Checking for default user")
