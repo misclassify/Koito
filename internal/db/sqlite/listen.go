@@ -201,6 +201,9 @@ func (s *Sqlite) GetFirstListenUnix(ctx context.Context) (int64, error) {
 		SELECT listened_at FROM listens ORDER BY listened_at ASC LIMIT 1;`)
 	var unix int64
 	err := row.Scan(&unix)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil // no listens yet
+	}
 	if err != nil {
 		return 0, fmt.Errorf("GetFirstListenUnix: %w", err)
 	}
