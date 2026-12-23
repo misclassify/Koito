@@ -124,6 +124,11 @@ func (s *Sqlite) LoadUpload(id string) (data []byte, err error) {
 	return
 }
 
+func (s *Sqlite) DeleteUpload(id string) error {
+	_, err := s.db.Exec(`DELETE FROM image_uploads WHERE id = ?`, id)
+	return err
+}
+
 func (s *Sqlite) Ping(ctx context.Context) error {
 	return s.db.PingContext(ctx)
 }
