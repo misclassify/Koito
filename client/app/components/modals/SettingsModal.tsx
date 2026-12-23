@@ -8,6 +8,7 @@ import ApiKeysModal from "./ApiKeysModal";
 import { AsyncButton } from "../AsyncButton";
 import ExportModal from "./ExportModal";
 import About from "./About";
+import ImportModal from "./ImportModal";
 
 interface Props {
   open: boolean;
@@ -46,6 +47,9 @@ export default function SettingsModal({ open, setOpen }: Props) {
               <TabsTrigger className={triggerClasses} value="Export">
                 Export
               </TabsTrigger>
+              <TabsTrigger className={triggerClasses} value="Import">
+                Import
+              </TabsTrigger>
             </>
           )}
           <TabsTrigger
@@ -70,6 +74,9 @@ export default function SettingsModal({ open, setOpen }: Props) {
         </TabsContent>
         <TabsContent value="Export" className={contentClasses}>
           <ExportModal />
+        </TabsContent>
+        <TabsContent value="Import" className={contentClasses}>
+          <ImportModal />
         </TabsContent>
         <TabsContent value="About" className={contentClasses}>
           <About />
