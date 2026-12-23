@@ -79,9 +79,25 @@ func DownloadImage(imgid uuid.UUID, url string) error {
 	return nil
 }
 
+// Set at startup so uploads survive the temporary filesystem.
+var (
+	PersistUpload func(id string, data []byte) error
+	LoadUpload    func(id string) ([]byte, error)
+)
+
 // SaveImage saves the image at source quality to the cache.
 func SaveImage(imgid uuid.UUID, image io.Reader) error {
-	return compressAndSaveImage(imgid, ImageSizeSource, image)
+	if err := compressAndSaveImage(imgid, ImageSizeSource, image); err != nil {
+		return err
+	}
+	if PersistUpload == nil {
+		return nil
+	}
+	data, err := os.ReadFile(BuildImagePath(imgid, ImageSizeSource))
+	if err != nil {
+		return err
+	}
+	return PersistUpload(imgid.String(), data)
 }
 
 type ImageInfo struct {
@@ -104,6 +120,13 @@ func GetImage(imgid uuid.UUID, image string) (*ImageInfo, error) {
 	desiredImgPath := BuildImagePath(imgid, imageSize)
 	if _, err := os.Stat(desiredImgPath); errors.Is(err, fs.ErrNotExist) {
 		sourcePath := BuildImagePath(imgid, ImageSizeSource)
+		if _, statErr := os.Stat(sourcePath); statErr != nil && LoadUpload != nil {
+			if data, loadErr := LoadUpload(imgid.String()); loadErr == nil {
+				if err := saveImage(imgid, ImageSizeSource, bytes.NewReader(data)); err != nil {
+					return nil, err
+				}
+			}
+		}
 
 		if _, err = os.Stat(sourcePath); errors.Is(err, fs.ErrNotExist) {
 			return nil, fmt.Errorf("GetImage: image does not exist in cache: %w", err)
