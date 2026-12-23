@@ -83,7 +83,9 @@ func (c *MusicBrainzClient) queue(ctx context.Context, req *http.Request) ([]byt
 			return
 		} else if resp.StatusCode >= 300 || resp.StatusCode < 200 {
 			err = fmt.Errorf("received non-ok status from MusicBrainz: %s", resp.Status)
+			resp.Body.Close()
 			done <- queue.RequestResult{Body: nil, Err: err}
+			return
 		}
 		defer resp.Body.Close()
 
