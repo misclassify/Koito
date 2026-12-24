@@ -1,4 +1,4 @@
-package handlers
+package engine
 
 import (
 	"context"
@@ -18,7 +18,7 @@ import (
 )
 
 // ImportUploadHandler imports one small batch of an export file sent by the browser.
-func ImportUploadHandler(store db.DB, mbzc mbz.MusicBrainzCaller) http.HandlerFunc {
+func importUploadHandler(store db.DB, mbzc mbz.MusicBrainzCaller) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		l := logger.FromContext(r.Context())
 		// finish the batch even if the browser goes away
